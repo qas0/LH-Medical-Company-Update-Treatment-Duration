@@ -1,0 +1,15 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Build LHM and run tests",
+            "type": "process",
+            "command": "cmd.exe",
+            "args": ["/d", "/c", "build.cmd"],
+            "options": { "cwd": "${workspaceFolder}" },
+            "problemMatcher": "$gcc",
+            "group": { "kind": "build", "isDefault": true },
+            "presentation": { "reveal": "silent" }
+        }
+    ]
+}
