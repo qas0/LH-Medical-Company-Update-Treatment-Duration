@@ -2,14 +2,23 @@
     "version": "2.0.0",
     "tasks": [
         {
-            "label": "Build LHM and run tests",
+            "label": "Build LHM",
+            "type": "process",
+            "command": "cmd.exe",
+            "args": ["/d", "/c", "build.cmd", "app"],
+            "options": { "cwd": "${workspaceFolder}" },
+            "problemMatcher": "$gcc",
+            "group": { "kind": "build", "isDefault": true },
+            "presentation": { "reveal": "silent" }
+        },
+        {
+            "label": "Run LHM tests",
             "type": "process",
             "command": "cmd.exe",
             "args": ["/d", "/c", "build.cmd"],
             "options": { "cwd": "${workspaceFolder}" },
             "problemMatcher": "$gcc",
-            "group": { "kind": "build", "isDefault": true },
-            "presentation": { "reveal": "silent" }
+            "group": "test"
         }
     ]
 }

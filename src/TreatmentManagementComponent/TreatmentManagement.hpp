@@ -1,8 +1,14 @@
 #ifndef LHM_TREATMENT_MANAGEMENT_HPP
 #define LHM_TREATMENT_MANAGEMENT_HPP
 
+#include <memory>
 #include <optional>
+#include <set>
+#include <stdexcept>
 #include <string>
+#include <type_traits>
+#include <utility>
+#include <vector>
 
 class Duration
 {
@@ -10,6 +16,9 @@ public:
     explicit Duration(int days) : days(days)
     {
     }
+
+    template<typename T, std::enable_if_t<std::is_floating_point_v<T>, int> = 0>
+    explicit Duration(T) = delete;
 
     int getDays() const
     {
@@ -86,7 +95,7 @@ public:
     }
 
 private:
-    std::string clientID;
+    const std::string clientID;
 };
 
 class Practitioner : public Person
@@ -105,7 +114,75 @@ public:
     }
 
 private:
-    std::string practitionerID;
+    const std::string practitionerID;
+};
+
+class TreatmentCourse
+{
+public:
+    TreatmentCourse(std::string courseID, Duration plannedDuration,
+                    std::shared_ptr<const Client> client,
+                    std::shared_ptr<const Practitioner> contactPractitioner,
+                    const std::vector<std::shared_ptr<const Practitioner>>& careTeam = {})
+        : courseID(std::move(courseID)), plannedTreatmentDuration(positiveDuration(plannedDuration)),
+          client(std::move(client)), contactPractitioner(std::move(contactPractitioner))
+    {
+        if (!this->client || !this->contactPractitioner)
+        {
+            throw std::invalid_argument("A course requires a client and a contact practitioner.");
+        }
+
+        std::set<std::string> practitionerIDs{this->contactPractitioner->getRecipientID()};
+        for (const auto& member : careTeam)
+        {
+            if (!member)
+            {
+                throw std::invalid_argument("A care-team entry requires a practitioner.");
+            }
+            if (practitionerIDs.insert(member->getRecipientID()).second)
+            {
+                careTeamMembers.push_back(member);
+            }
+        }
+    }
+
+    std::string getCourseID() const
+    {
+        return courseID;
+    }
+
+    Duration getPlannedTreatmentDuration() const
+    {
+        return plannedTreatmentDuration;
+    }
+
+    void updateDuration(Duration newDuration)
+    {
+        plannedTreatmentDuration = positiveDuration(newDuration);
+    }
+
+    std::vector<std::shared_ptr<const Person>> getParticipants() const
+    {
+        std::vector<std::shared_ptr<const Person>> participants{client, contactPractitioner};
+        participants.insert(participants.end(), careTeamMembers.begin(), careTeamMembers.end());
+        return participants;
+    }
+
+private:
+    static Duration positiveDuration(Duration proposed)
+    {
+        if (!proposed.isPositive())
+        {
+            throw std::invalid_argument("A course duration must be positive.");
+        }
+        return proposed;
+    }
+
+    const std::string courseID;
+    Duration plannedTreatmentDuration;
+    const std::shared_ptr<const Client> client;
+    const std::shared_ptr<const Practitioner> contactPractitioner;
+    std::vector<std::shared_ptr<const Practitioner>> careTeamMembers;
 };
 
 #endif

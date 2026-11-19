@@ -8,7 +8,8 @@
             "program": "${workspaceFolder}/build/lhm.exe",
             "cwd": "${workspaceFolder}",
             "console": "integratedTerminal",
-            "preLaunchTask": "Build LHM and run tests"
+            "internalConsoleOptions": "neverOpen",
+            "preLaunchTask": "Build LHM"
         }
     ]
 }
