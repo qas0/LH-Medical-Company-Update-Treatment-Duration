@@ -1,8 +1,11 @@
 #ifndef LHM_CONSOLE_HPP
 #define LHM_CONSOLE_HPP
 
-#include <iosfwd>
+#include <ostream>
 
-void runConsole(std::ostream& output);
+inline void runConsole(std::ostream& output)
+{
+    output << "LHM - Update treatment duration\n";
+}
 
 #endif
