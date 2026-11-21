@@ -1,5 +1,6 @@
 #include "console.hpp"
 #include "TreatmentManagementComponent/TreatmentManagement.hpp"
+#include "TreatmentManagementComponent/LHMManagementSystem.hpp"
 #include "DurationNotificationComponent/TreatmentNotificationService.hpp"
 #include "EmailDeliveryComponent/EmailDelivery.hpp"
 #include "SMSDeliveryComponent/SMSDelivery.hpp"
@@ -329,6 +330,72 @@ bool checkNotificationServices()
                      "An externally held delivery can outlive every service");
 }
 
+bool checkManagementSystem()
+{
+    const auto client = std::make_shared<Client>("C01", "Alex Lane", "alex@example.test");
+    const auto practitioner = std::make_shared<Practitioner>("P01", "Robin Bell", "robin@example.test");
+    TreatmentCourseRegister courses;
+    courses.add(TreatmentCourse{"A", Duration{10}, client, practitioner});
+    courses.add(TreatmentCourse{"B", Duration{30}, client, practitioner});
+    DeliveryLog log;
+    auto service = std::make_shared<DurationChangeNotificationService>(std::make_shared<EmailDelivery>(log));
+    const std::weak_ptr<TreatmentNotificationService> configuredService = service;
+    LHMManagementSystem system{courses, service};
+
+    if (!checkCase(rejectsInvalidArgument([&] { LHMManagementSystem invalid{courses, nullptr}; }),
+                   "Every management system requires one configured service") ||
+        !checkCase(rejectsInvalidArgument([&] {
+            courses.add(TreatmentCourse{"A", Duration{99}, client, practitioner});
+        }), "A duplicate course ID cannot replace the existing record"))
+    {
+        return false;
+    }
+
+    const auto first = system.getTreatmentCourse("A");
+    const auto second = system.getTreatmentCourse("B");
+    if (!checkCase(first && first->getCourseID() == "A" && first->getPlannedTreatmentDuration().getDays() == 10 &&
+                   second && second->getCourseID() == "B" && second->getPlannedTreatmentDuration().getDays() == 30 &&
+                   !system.getTreatmentCourse("missing"), "Lookup returns the matching course or no course"))
+    {
+        return false;
+    }
+
+    LHMManagementSystem otherSystem{courses, service};
+    service.reset();
+    if (!checkCase(!configuredService.expired(), "Both management systems can share one live service") ||
+        !checkCase(system.updateTreatmentDuration("A", Duration{12}) == UpdateResult::UPDATED &&
+                   otherSystem.getTreatmentCourse("A") == first && first->getPlannedTreatmentDuration().getDays() == 12 &&
+                   hasParticipants(*first, {client, practitioner}) && system.getTreatmentCourse("B") == second &&
+                   second->getPlannedTreatmentDuration().getDays() == 30,
+                   "Two systems see the new total on the selected course and preserve its participants") ||
+        !checkCase(otherSystem.updateTreatmentDuration("A", Duration{1}) == UpdateResult::UPDATED &&
+                   first->getPlannedTreatmentDuration().getDays() == 1, "A valid update can shorten the course to one day"))
+    {
+        return false;
+    }
+
+    const auto previousDeliveries = log.size();
+    for (const int days : {0, -1})
+    {
+        if (!checkCase(system.updateTreatmentDuration("A", Duration{days}) == UpdateResult::INVALID_DURATION &&
+                       first->getPlannedTreatmentDuration().getDays() == 1 && log.size() == previousDeliveries,
+                       "Reject " + std::to_string(days) + " days without changing the course or sending a message"))
+        {
+            return false;
+        }
+    }
+
+    const auto displayedCourse = system.getTreatmentCourse("A");
+    courses.remove("A");
+    return checkCase(displayedCourse == first &&
+                     system.updateTreatmentDuration("A", Duration{8}) == UpdateResult::COURSE_NOT_FOUND &&
+                     displayedCourse->getPlannedTreatmentDuration().getDays() == 1 && !system.getTreatmentCourse("A"),
+                     "A previously retrieved course can disappear before the update") &&
+           checkCase(system.updateTreatmentDuration("missing", Duration{0}) == UpdateResult::COURSE_NOT_FOUND &&
+                     second->getPlannedTreatmentDuration().getDays() == 30 && log.size() == previousDeliveries,
+                     "A missing course takes precedence over an invalid duration and produces no side effects");
+}
+
 int main()
 {
     if (!checkStartupTitle())
@@ -357,7 +424,8 @@ int main()
             return 1;
         }
     }
-    if (!checkPeople() || !checkCourses() || !checkDeliveries() || !checkNotificationServices())
+    if (!checkPeople() || !checkCourses() || !checkDeliveries() || !checkNotificationServices() ||
+        !checkManagementSystem())
     {
         return 1;
     }
