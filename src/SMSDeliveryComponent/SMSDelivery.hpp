@@ -13,13 +13,18 @@ public:
     {
     }
 
+    std::optional<std::string> getDestination(const Person& recipient) const override
+    {
+        return recipient.getMobileNumber();
+    }
+
     void deliver(std::shared_ptr<const Person> recipient, const std::string& message) override
     {
         if (!recipient)
         {
             throw std::invalid_argument("SMS delivery requires a recipient.");
         }
-        const auto mobile = recipient->getMobileNumber();
+        const auto mobile = getDestination(*recipient);
         if (mobile)
         {
             log.push_back({DeliveryChannel::SMS, recipient, *mobile, message});

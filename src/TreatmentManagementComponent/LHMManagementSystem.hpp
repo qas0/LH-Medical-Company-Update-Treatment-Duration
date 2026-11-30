@@ -4,11 +4,15 @@
 #include "TreatmentManagement.hpp"
 #include "DurationNotificationComponent/TreatmentNotificationService.hpp"
 
+#include <cstddef>
+#include <exception>
 #include <map>
 #include <memory>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <utility>
+#include <vector>
 
 class TreatmentCourseRegister
 {
@@ -41,17 +45,32 @@ private:
     std::map<std::string, std::shared_ptr<TreatmentCourse>> courses;
 };
 
+struct NotificationSettings
+{
+    std::string currentPractitionerID;
+    bool notificationsEnabled = false;
+    std::set<std::string> selectedClientIDs;
+    std::set<std::string> selectedPractitionerIDs;
+};
+
 class LHMManagementSystem
 {
 public:
-    LHMManagementSystem(TreatmentCourseRegister& courses, std::shared_ptr<TreatmentNotificationService> service)
-        : courses(courses), notificationService(std::move(service))
+    LHMManagementSystem(TreatmentCourseRegister& courses, std::shared_ptr<TreatmentNotificationService> service,
+                        NotificationSettings settings = {})
+        : courses(courses), notificationService(std::move(service)), settings(std::move(settings))
     {
         if (!notificationService)
         {
             throw std::invalid_argument("A management system requires a notification service.");
         }
+        if (this->settings.notificationsEnabled && this->settings.currentPractitionerID.empty())
+        {
+            throw std::invalid_argument("Notifications require the updating practitioner's ID.");
+        }
     }
+
+    LHMManagementSystem(const LHMManagementSystem&) = delete;
 
     std::shared_ptr<const TreatmentCourse> getTreatmentCourse(const std::string& courseID) const
     {
@@ -70,13 +89,77 @@ public:
             return UpdateResult::INVALID_DURATION;
         }
 
+        if (settings.notificationsEnabled)
+        {
+            pendingChanges.push_back({course, newDuration});
+        }
         course->updateDuration(newDuration);
         return UpdateResult::UPDATED;
     }
 
+    std::size_t sendPendingNotifications()
+    {
+        std::vector<PendingDurationChange> confirmed;
+        confirmed.swap(pendingChanges);
+        std::size_t failures = 0;
+        for (const auto& change : confirmed)
+        {
+            failures += notifyParticipants(change);
+        }
+        return failures;
+    }
+
 private:
+    struct PendingDurationChange
+    {
+        std::shared_ptr<const TreatmentCourse> course;
+        Duration newDuration;
+    };
+
+    std::vector<std::shared_ptr<const Person>> selectRecipients(const TreatmentCourse& course) const
+    {
+        std::vector<std::shared_ptr<const Person>> recipients;
+        for (const auto& person : course.getParticipants())
+        {
+            const auto id = person->getRecipientID();
+            const bool isClient = dynamic_cast<const Client*>(person.get()) != nullptr;
+            if (!isClient && id == settings.currentPractitionerID)
+            {
+                continue;
+            }
+            const auto& selected = isClient ? settings.selectedClientIDs : settings.selectedPractitionerIDs;
+            if (selected.count(id) && notificationService->canNotify(*person))
+            {
+                recipients.push_back(person);
+            }
+        }
+        return recipients;
+    }
+
+    std::size_t notifyParticipants(const PendingDurationChange& change)
+    {
+        const int days = change.newDuration.getDays();
+        const std::string message = "Course " + change.course->getCourseID() + ": " +
+                                    std::to_string(days) + (days == 1 ? " day" : " days");
+        std::size_t failures = 0;
+        for (const auto& recipient : selectRecipients(*change.course))
+        {
+            try
+            {
+                notificationService->sendNotification(recipient, message);
+            }
+            catch (const std::exception&)
+            {
+                ++failures;
+            }
+        }
+        return failures;
+    }
+
     TreatmentCourseRegister& courses;
     const std::shared_ptr<TreatmentNotificationService> notificationService;
+    const NotificationSettings settings;
+    std::vector<PendingDurationChange> pendingChanges;
 };
 
 #endif

@@ -22,6 +22,11 @@ public:
         delivery = std::move(newDelivery);
     }
 
+    bool canNotify(const Person& recipient) const
+    {
+        return delivery->getDestination(recipient).has_value();
+    }
+
     virtual void sendNotification(std::shared_ptr<const Person> recipient, const std::string& message)
     {
         if (!recipient)
