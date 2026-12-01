@@ -4,5 +4,5 @@
 
 int main()
 {
-    runConsole(std::cout);
+    runConsole(std::cin, std::cout);
 }

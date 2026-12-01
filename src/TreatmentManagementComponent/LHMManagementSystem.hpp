@@ -17,21 +17,37 @@
 class TreatmentCourseRegister
 {
 public:
+    TreatmentCourseRegister() = default;
+    TreatmentCourseRegister(const TreatmentCourseRegister&) = delete;
+    TreatmentCourseRegister& operator=(const TreatmentCourseRegister&) = delete;
+
     void add(TreatmentCourse course)
     {
         const std::string id = course.getCourseID();
         if (!courses.emplace(id, std::make_shared<TreatmentCourse>(std::move(course))).second)
         {
-            throw std::invalid_argument("A course with this ID is already registered.");
+            throw std::invalid_argument("This course ID has already been used in this register.");
         }
     }
 
     void remove(const std::string& courseID)
     {
-        courses.erase(courseID);
+        const auto entry = courses.find(courseID);
+        if (entry != courses.end())
+        {
+            entry->second.reset();
+        }
     }
 
-    std::shared_ptr<TreatmentCourse> find(const std::string& courseID) const
+    std::shared_ptr<const TreatmentCourse> find(const std::string& courseID) const
+    {
+        return findForUpdate(courseID);
+    }
+
+private:
+    friend class LHMManagementSystem;
+
+    std::shared_ptr<TreatmentCourse> findForUpdate(const std::string& courseID) const
     {
         const auto entry = courses.find(courseID);
         if (entry == courses.end())
@@ -41,7 +57,6 @@ public:
         return entry->second;
     }
 
-private:
     std::map<std::string, std::shared_ptr<TreatmentCourse>> courses;
 };
 
@@ -79,7 +94,7 @@ public:
 
     UpdateResult updateTreatmentDuration(const std::string& courseID, Duration newDuration)
     {
-        const auto course = courses.find(courseID);
+        const auto course = courses.findForUpdate(courseID);
         if (!course)
         {
             return UpdateResult::COURSE_NOT_FOUND;
