@@ -24,10 +24,10 @@ public:
         {
             throw std::invalid_argument("Email delivery requires a recipient.");
         }
-        const auto address = getDestination(*recipient);
-        if (address)
+        const auto emailAddress = getDestination(*recipient);
+        if (emailAddress)
         {
-            log.push_back({DeliveryChannel::Email, recipient, *address, message});
+            log.push_back({DeliveryChannel::Email, recipient, *emailAddress, message});
         }
     }
 

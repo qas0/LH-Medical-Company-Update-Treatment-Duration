@@ -24,10 +24,10 @@ public:
         {
             throw std::invalid_argument("SMS delivery requires a recipient.");
         }
-        const auto mobile = getDestination(*recipient);
-        if (mobile)
+        const auto mobileNumber = getDestination(*recipient);
+        if (mobileNumber)
         {
-            log.push_back({DeliveryChannel::SMS, recipient, *mobile, message});
+            log.push_back({DeliveryChannel::SMS, recipient, *mobileNumber, message});
         }
     }
 

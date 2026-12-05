@@ -80,9 +80,9 @@ public:
     }
 
 protected:
-    Person(const std::string& name, const std::optional<std::string>& email,
-           const std::optional<std::string>& mobile)
-        : name(name), emailAddress(recordedContact(email)), mobileNumber(recordedContact(mobile))
+    Person(const std::string& name, const std::optional<std::string>& emailAddress,
+           const std::optional<std::string>& mobileNumber)
+        : name(name), emailAddress(recordedContact(emailAddress)), mobileNumber(recordedContact(mobileNumber))
     {
     }
 
@@ -105,9 +105,9 @@ class Client : public Person
 {
 public:
     Client(const std::string& clientID, const std::string& name,
-           const std::optional<std::string>& email = std::nullopt,
-           const std::optional<std::string>& mobile = std::nullopt)
-        : Person(name, email, mobile), clientID(clientID)
+           const std::optional<std::string>& emailAddress = std::nullopt,
+           const std::optional<std::string>& mobileNumber = std::nullopt)
+        : Person(name, emailAddress, mobileNumber), clientID(clientID)
     {
     }
 
@@ -124,9 +124,9 @@ class Practitioner : public Person
 {
 public:
     Practitioner(const std::string& practitionerID, const std::string& name,
-                 const std::optional<std::string>& email = std::nullopt,
-                 const std::optional<std::string>& mobile = std::nullopt)
-        : Person(name, email, mobile), practitionerID(practitionerID)
+                 const std::optional<std::string>& emailAddress = std::nullopt,
+                 const std::optional<std::string>& mobileNumber = std::nullopt)
+        : Person(name, emailAddress, mobileNumber), practitionerID(practitionerID)
     {
     }
 
@@ -142,11 +142,11 @@ private:
 class TreatmentCourse
 {
 public:
-    TreatmentCourse(std::string courseID, Duration plannedDuration,
+    TreatmentCourse(std::string courseID, Duration plannedTreatmentDuration,
                     std::shared_ptr<const Client> client,
                     std::shared_ptr<const Practitioner> contactPractitioner,
-                    const std::vector<std::shared_ptr<const Practitioner>>& careTeam = {})
-        : courseID(std::move(courseID)), plannedTreatmentDuration(positiveDuration(plannedDuration)),
+                    const std::vector<std::shared_ptr<const Practitioner>>& careTeamMembers = {})
+        : courseID(std::move(courseID)), plannedTreatmentDuration(positiveDuration(plannedTreatmentDuration)),
           client(std::move(client)), contactPractitioner(std::move(contactPractitioner))
     {
         if (!this->client || !this->contactPractitioner)
@@ -155,7 +155,7 @@ public:
         }
 
         std::set<std::string> practitionerIDs{this->contactPractitioner->getRecipientID()};
-        for (const auto& member : careTeam)
+        for (const auto& member : careTeamMembers)
         {
             if (!member)
             {
@@ -163,7 +163,7 @@ public:
             }
             if (practitionerIDs.insert(member->getRecipientID()).second)
             {
-                careTeamMembers.push_back(member);
+                this->careTeamMembers.push_back(member);
             }
         }
     }

@@ -13,7 +13,7 @@
 #include <sstream>
 #include <string>
 
-inline bool readConsoleEntry(std::istream& input, std::string& value)
+inline bool readConsoleInput(std::istream& input, std::string& value)
 {
     if (!std::getline(input, value))
     {
@@ -31,14 +31,14 @@ inline bool readConsoleEntry(std::istream& input, std::string& value)
     return value != "q" && value != "Q";
 }
 
-inline void runCourseUpdates(std::istream& input, std::ostream& output,
-                             LHMManagementSystem& system, const DeliveryLog& deliveries)
+inline void runTreatmentDurationUpdates(std::istream& input, std::ostream& output,
+                                        LHMManagementSystem& system, const DeliveryLog& deliveries)
 {
     std::string courseID;
     for (;;)
     {
         output << "\nCourse ID (Q to quit) > " << std::flush;
-        if (!readConsoleEntry(input, courseID))
+        if (!readConsoleInput(input, courseID))
         {
             return;
         }
@@ -53,12 +53,12 @@ inline void runCourseUpdates(std::istream& input, std::ostream& output,
         output << courseID << " currently has " << currentDays
                << (currentDays == 1 ? " planned day.\n" : " planned days.\n");
         output << "New total in whole days (Q to quit) > " << std::flush;
-        std::string entry;
-        if (!readConsoleEntry(input, entry))
+        std::string inputDuration;
+        if (!readConsoleInput(input, inputDuration))
         {
             return;
         }
-        std::istringstream number(entry);
+        std::istringstream number(inputDuration);
         int days;
         char extra;
         if (!(number >> days) || (number >> extra))
@@ -100,46 +100,46 @@ inline void runCourseUpdates(std::istream& input, std::ostream& output,
     }
 }
 
-inline void runConsole(std::istream& input, std::ostream& output)
+inline void runApplication(std::istream& input, std::ostream& output)
 {
     output << "LHM - Update treatment duration\n"
            << "Notification preset for this session: email, sms or off. Press Enter for email.\n";
-    std::string preset;
+    std::string notificationData;
     for (;;)
     {
         output << "Preset (Q to quit) > " << std::flush;
-        if (!readConsoleEntry(input, preset))
+        if (!readConsoleInput(input, notificationData))
         {
             return;
         }
-        for (char& letter : preset)
+        for (char& letter : notificationData)
         {
             letter = static_cast<char>(std::tolower(static_cast<unsigned char>(letter)));
         }
-        if (preset.empty())
+        if (notificationData.empty())
         {
-            preset = "email";
+            notificationData = "email";
         }
-        if (preset == "email" || preset == "sms" || preset == "off")
+        if (notificationData == "email" || notificationData == "sms" || notificationData == "off")
         {
             break;
         }
         output << "Choose email, sms or off.\n";
     }
 
-    const auto actor = std::make_shared<const Practitioner>("P01", "Robin Bell");
-    const auto colleague = std::make_shared<const Practitioner>("P02", "Sam Park", "sam@example.test");
-    const auto alex = std::make_shared<const Client>("C01", "Alex Lane", "alex@example.test", "+44 7700 900101");
-    const auto taylor = std::make_shared<const Client>("C02", "Taylor West", std::nullopt, "+44 7700 900102");
-    const std::string firstCourse = "TC-101";
-    const std::string secondCourse = "TC-102";
-    TreatmentCourseRegister courses;
-    courses.add(TreatmentCourse{firstCourse, Duration{10}, alex, actor, {colleague}});
-    courses.add(TreatmentCourse{secondCourse, Duration{30}, taylor, actor});
+    const auto currentPractitioner = std::make_shared<const Practitioner>("P01", "Robin Bell");
+    const auto otherPractitioner = std::make_shared<const Practitioner>("P02", "Sam Park", "sam@example.test");
+    const auto muhammad = std::make_shared<const Client>("C01", "Muhammad", "muhammad@example.test", "+44 7700 900101");
+    const auto qasim = std::make_shared<const Client>("C02", "Qasim", std::nullopt, "+44 7700 900102");
+    const std::string firstCourseID = "TC-101";
+    const std::string secondCourseID = "TC-102";
+    TreatmentCourseRegister courseRegister;
+    courseRegister.add(TreatmentCourse{firstCourseID, Duration{10}, muhammad, currentPractitioner, {otherPractitioner}});
+    courseRegister.add(TreatmentCourse{secondCourseID, Duration{30}, qasim, currentPractitioner});
 
     DeliveryLog deliveries;
     std::shared_ptr<NotificationDelivery> delivery;
-    if (preset == "sms")
+    if (notificationData == "sms")
     {
         delivery = std::make_shared<SMSDelivery>(deliveries);
     }
@@ -147,14 +147,14 @@ inline void runConsole(std::istream& input, std::ostream& output)
     {
         delivery = std::make_shared<EmailDelivery>(deliveries);
     }
-    auto service = std::make_shared<DurationChangeNotificationService>(delivery);
-    NotificationSettings settings{actor->getRecipientID(), preset != "off",
-                                  {alex->getRecipientID(), taylor->getRecipientID()}, {colleague->getRecipientID()}};
-    LHMManagementSystem system{courses, service, settings};
-    output << "Acting practitioner: " << actor->getRecipientID() << " | Notifications: " << preset << '\n'
-           << "Sample courses: " << firstCourse << " (client " << alex->getRecipientID() << "), "
-           << secondCourse << " (client " << taylor->getRecipientID() << ")\n";
-    runCourseUpdates(input, output, system, deliveries);
+    auto notificationService = std::make_shared<DurationChangeNotificationService>(delivery);
+    NotificationSettings notificationSettings{currentPractitioner->getRecipientID(), notificationData != "off",
+                                              {muhammad->getRecipientID(), qasim->getRecipientID()}, {otherPractitioner->getRecipientID()}};
+    LHMManagementSystem system{courseRegister, notificationService, notificationSettings};
+    output << "Acting practitioner: " << currentPractitioner->getRecipientID() << " | Notifications: " << notificationData << '\n'
+           << "Sample courses: " << firstCourseID << " (client " << muhammad->getRecipientID() << "), "
+           << secondCourseID << " (client " << qasim->getRecipientID() << ")\n";
+    runTreatmentDurationUpdates(input, output, system, deliveries);
 }
 
 #endif

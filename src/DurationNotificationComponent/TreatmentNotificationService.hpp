@@ -13,13 +13,13 @@ class TreatmentNotificationService
 public:
     virtual ~TreatmentNotificationService() = 0;
 
-    void setDelivery(std::shared_ptr<NotificationDelivery> newDelivery)
+    void setDelivery(std::shared_ptr<NotificationDelivery> delivery)
     {
-        if (!newDelivery)
+        if (!delivery)
         {
             throw std::invalid_argument("A notification service requires a delivery.");
         }
-        delivery = std::move(newDelivery);
+        this->delivery = std::move(delivery);
     }
 
     bool canNotify(const Person& recipient) const
@@ -37,9 +37,9 @@ public:
     }
 
 protected:
-    explicit TreatmentNotificationService(std::shared_ptr<NotificationDelivery> initialDelivery)
+    explicit TreatmentNotificationService(std::shared_ptr<NotificationDelivery> delivery)
     {
-        setDelivery(std::move(initialDelivery));
+        setDelivery(std::move(delivery));
     }
 
 private:
@@ -51,8 +51,8 @@ inline TreatmentNotificationService::~TreatmentNotificationService() = default;
 class DurationChangeNotificationService : public TreatmentNotificationService
 {
 public:
-    explicit DurationChangeNotificationService(std::shared_ptr<NotificationDelivery> initialDelivery)
-        : TreatmentNotificationService(std::move(initialDelivery))
+    explicit DurationChangeNotificationService(std::shared_ptr<NotificationDelivery> delivery)
+        : TreatmentNotificationService(std::move(delivery))
     {
     }
 
