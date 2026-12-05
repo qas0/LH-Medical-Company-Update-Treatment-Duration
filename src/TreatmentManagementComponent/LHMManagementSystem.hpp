@@ -131,7 +131,8 @@ private:
         Duration newDuration;
     };
 
-    std::vector<std::shared_ptr<const Person>> selectRecipients(const TreatmentCourse& course) const
+    std::vector<std::shared_ptr<const Person>> selectRecipients(const TreatmentCourse& course,
+                                                               std::size_t& failures) const
     {
         std::vector<std::shared_ptr<const Person>> recipients;
         for (const auto& person : course.getParticipants())
@@ -143,7 +144,21 @@ private:
                 continue;
             }
             const auto& selected = isClient ? settings.selectedClientIDs : settings.selectedPractitionerIDs;
-            if (selected.count(id) && notificationService->canNotify(*person))
+            if (!selected.count(id))
+            {
+                continue;
+            }
+            bool contactable;
+            try
+            {
+                contactable = notificationService->canNotify(*person);
+            }
+            catch (const std::exception&)
+            {
+                ++failures;
+                continue;
+            }
+            if (contactable)
             {
                 recipients.push_back(person);
             }
@@ -157,7 +172,7 @@ private:
         const std::string message = "Course " + change.course->getCourseID() + ": " +
                                     std::to_string(days) + (days == 1 ? " day" : " days");
         std::size_t failures = 0;
-        for (const auto& recipient : selectRecipients(*change.course))
+        for (const auto& recipient : selectRecipients(*change.course, failures))
         {
             try
             {

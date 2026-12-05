@@ -1,6 +1,7 @@
 #ifndef LHM_TREATMENT_MANAGEMENT_HPP
 #define LHM_TREATMENT_MANAGEMENT_HPP
 
+#include <limits>
 #include <memory>
 #include <optional>
 #include <set>
@@ -13,12 +14,32 @@
 class Duration
 {
 public:
-    explicit Duration(int days) : days(days)
-    {
-    }
+    Duration(bool) = delete;
+    Duration(char) = delete;
+    Duration(wchar_t) = delete;
+    Duration(char16_t) = delete;
+    Duration(char32_t) = delete;
 
-    template<typename T, std::enable_if_t<std::is_floating_point_v<T>, int> = 0>
-    explicit Duration(T) = delete;
+    template<typename Integer, typename = std::enable_if_t<std::is_integral_v<Integer>>>
+    explicit Duration(Integer value)
+    {
+        constexpr int minimum = std::numeric_limits<int>::min();
+        constexpr int maximum = std::numeric_limits<int>::max();
+        bool fits;
+        if constexpr (std::is_signed_v<Integer>)
+        {
+            fits = value >= minimum && value <= maximum;
+        }
+        else
+        {
+            fits = value <= static_cast<unsigned int>(maximum);
+        }
+        if (!fits)
+        {
+            throw std::out_of_range("Day count is outside the supported integer range.");
+        }
+        days = static_cast<int>(value);
+    }
 
     int getDays() const
     {
@@ -45,6 +66,7 @@ class Person
 {
 public:
     virtual ~Person() = default;
+    Person& operator=(const Person&) = delete;
     virtual std::string getRecipientID() const = 0;
 
     std::optional<std::string> getEmailAddress() const
