@@ -23,8 +23,8 @@ public:
 
     void add(TreatmentCourse course)
     {
-        const std::string courseID = course.getCourseID();
-        if (!courses.emplace(courseID, std::make_shared<TreatmentCourse>(std::move(course))).second)
+        const std::string id = course.getCourseID();
+         if (!courses.emplace(id, std::make_shared<TreatmentCourse>(std::move(course))).second)
         {
             throw std::invalid_argument("This course ID has already been used in this register.");
         }
@@ -71,16 +71,15 @@ struct NotificationSettings
 class LHMManagementSystem
 {
 public:
-    LHMManagementSystem(TreatmentCourseRegister& courseRegister, std::shared_ptr<TreatmentNotificationService> notificationService,
-                        NotificationSettings notificationSettings = {})
-        : courseRegister(courseRegister), notificationService(std::move(notificationService)),
-          notificationSettings(std::move(notificationSettings))
+    LHMManagementSystem(TreatmentCourseRegister& courses, std::shared_ptr<TreatmentNotificationService> service,
+                        NotificationSettings settings = {})
+        : courses(courses), notificationService(std::move(service)), settings(std::move(settings))
     {
-        if (!this->notificationService)
+        if (!notificationService)
         {
             throw std::invalid_argument("A management system requires a notification service.");
         }
-        if (this->notificationSettings.notificationsEnabled && this->notificationSettings.currentPractitionerID.empty())
+        if (this->settings.notificationsEnabled && this->settings.currentPractitionerID.empty())
         {
             throw std::invalid_argument("Notifications require the updating practitioner's ID.");
         }
@@ -90,12 +89,12 @@ public:
 
     std::shared_ptr<const TreatmentCourse> getTreatmentCourse(const std::string& courseID) const
     {
-        return courseRegister.find(courseID);
+        return courses.find(courseID);
     }
 
     UpdateResult updateTreatmentDuration(const std::string& courseID, Duration newDuration)
     {
-        const auto course = courseRegister.findForUpdate(courseID);
+        const auto course = courses.findForUpdate(courseID);
         if (!course)
         {
             return UpdateResult::COURSE_NOT_FOUND;
@@ -105,7 +104,7 @@ public:
             return UpdateResult::INVALID_DURATION;
         }
 
-        if (notificationSettings.notificationsEnabled)
+        if (settings.notificationsEnabled)
         {
             pendingChanges.push_back({course, newDuration});
         }
@@ -138,14 +137,14 @@ private:
         std::vector<std::shared_ptr<const Person>> recipients;
         for (const auto& person : course.getParticipants())
         {
-            const auto recipientID = person->getRecipientID();
+            const auto id = person->getRecipientID();
             const bool isClient = dynamic_cast<const Client*>(person.get()) != nullptr;
-            if (!isClient && recipientID == notificationSettings.currentPractitionerID)
+            if (!isClient && id == settings.currentPractitionerID)
             {
                 continue;
             }
-            const auto& selected = isClient ? notificationSettings.selectedClientIDs : notificationSettings.selectedPractitionerIDs;
-            if (!selected.count(recipientID))
+            const auto& selected = isClient ? settings.selectedClientIDs : settings.selectedPractitionerIDs;
+            if (!selected.count(id))
             {
                 continue;
             }
@@ -187,9 +186,9 @@ private:
         return failures;
     }
 
-    TreatmentCourseRegister& courseRegister;
+    TreatmentCourseRegister& courses;
     const std::shared_ptr<TreatmentNotificationService> notificationService;
-    const NotificationSettings notificationSettings;
+    const NotificationSettings settings;
     std::vector<PendingDurationChange> pendingChanges;
 };
 
