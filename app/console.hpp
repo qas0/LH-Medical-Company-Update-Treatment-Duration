@@ -127,15 +127,15 @@ inline void runApplication(std::istream& input, std::ostream& output)
         output << "Choose email, sms or off.\n";
     }
 
-    const auto currentPractitioner = std::make_shared<const Practitioner>("P01", "Robin Bell");
-    const auto otherPractitioner = std::make_shared<const Practitioner>("P02", "Sam Park", "sam@example.test");
+    const auto currentPractitioner = std::make_shared<const Practitioner>("P01", "Qasim");
+    const auto otherPractitioner = std::make_shared<const Practitioner>("P02", "Saad", "saad@example.test");
     const auto muhammad = std::make_shared<const Client>("C01", "Muhammad", "muhammad@example.test", "+44 7700 900101");
-    const auto qasim = std::make_shared<const Client>("C02", "Qasim", std::nullopt, "+44 7700 900102");
+    const auto khan = std::make_shared<const Client>("C02", "Khan", std::nullopt, "+44 7700 900102");
     const std::string firstCourseID = "TC-101";
     const std::string secondCourseID = "TC-102";
     TreatmentCourseRegister courseRegister;
     courseRegister.add(TreatmentCourse{firstCourseID, Duration{10}, muhammad, currentPractitioner, {otherPractitioner}});
-    courseRegister.add(TreatmentCourse{secondCourseID, Duration{30}, qasim, currentPractitioner});
+    courseRegister.add(TreatmentCourse{secondCourseID, Duration{30}, khan, currentPractitioner});
 
     DeliveryLog deliveries;
     std::shared_ptr<NotificationDelivery> delivery;
@@ -149,11 +149,11 @@ inline void runApplication(std::istream& input, std::ostream& output)
     }
     auto notificationService = std::make_shared<DurationChangeNotificationService>(delivery);
     NotificationSettings notificationSettings{currentPractitioner->getRecipientID(), notificationData != "off",
-                                              {muhammad->getRecipientID(), qasim->getRecipientID()}, {otherPractitioner->getRecipientID()}};
+                                              {muhammad->getRecipientID(), khan->getRecipientID()}, {otherPractitioner->getRecipientID()}};
     LHMManagementSystem system{courseRegister, notificationService, notificationSettings};
     output << "Acting practitioner: " << currentPractitioner->getRecipientID() << " | Notifications: " << notificationData << '\n'
            << "Sample courses: " << firstCourseID << " (client " << muhammad->getRecipientID() << "), "
-           << secondCourseID << " (client " << qasim->getRecipientID() << ")\n";
+           << secondCourseID << " (client " << khan->getRecipientID() << ")\n";
     runTreatmentDurationUpdates(input, output, system, deliveries);
 }
 
